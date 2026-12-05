@@ -6,6 +6,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
+  // GitHub Pages serves the site from /<repo>/; the desktop app uses "/".
+  base: process.env.BASE_PATH || "/",
   plugins: [react()],
   build: { chunkSizeWarningLimit: 1500 },
 

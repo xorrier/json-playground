@@ -1,0 +1,60 @@
+name: Release desktop app
+
+# Push a version tag (e.g. v0.1.0) to build installers and publish a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest # Apple Silicon (M1 and later)
+            args: --target aarch64-apple-darwin
+          - platform: macos-latest # Intel Macs
+            args: --target x86_64-apple-darwin
+          - platform: windows-latest
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: npm ci
+      - run: npm test
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: JSON Playground v__VERSION__
+          releaseBody: |
+            Download the installer for your system below.
+
+            - Windows: `.msi` or `-setup.exe`
+            - Mac (Apple Silicon): `aarch64.dmg`
+            - Mac (Intel): `x64.dmg`
+
+            The app is not code-signed. On Windows, click "More info" then "Run anyway".
+            On macOS, right-click the app and choose Open the first time.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
