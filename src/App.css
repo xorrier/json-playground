@@ -263,8 +263,8 @@ code {
 
 /* ---------- toolbar ---------- */
 .toolbar {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   height: 48px;
@@ -273,16 +273,27 @@ code {
   border-bottom: 1px solid var(--divider);
 }
 
+.toolbar-actions {
+  justify-self: end;
+}
+
 .brand {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
 .app-name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.crumb-sep {
+  color: var(--muted);
+  opacity: 0.6;
 }
 
 .file-name {
@@ -293,7 +304,11 @@ code {
 }
 
 .edited {
-  color: var(--warn);
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
 }
 
 .sep {
@@ -1042,4 +1057,8 @@ button.icon.on {
 
 .pane.is-empty .cm-gutters {
   visibility: hidden;
+}
+
+.toolbar .file-name {
+  color: var(--text);
 }

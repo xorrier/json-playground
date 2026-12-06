@@ -21,7 +21,7 @@ A small desktop app (Tauri 2 + React + TypeScript) for working with JSON: edit a
 - **Nested keys:** dot paths like `address.city` work everywhere.
 - **Steps:** every action is listed under *Applied steps*. Remove any step, Undo the last one (Ctrl+Z), or Reset to the original (Ctrl+R).
 - **Tools panel:** show or hide it with the panel button in the top left (Ctrl+B).
-- **Compare:** switch to *Compare* to diff two JSON documents side by side. Paste, open or drop a file on each side, or use *From editor*. Both sides are formatted with keys sorted, so key order and whitespace never show up as differences. It shows the number of changed, added and removed values, highlights them in both editors, and the arrows jump between them. Ctrl+F searches the focused side. *Original vs result* compares your data before and after the applied steps.
+- **Compare:** switch to *Compare* to diff two JSON documents side by side. Paste, open or drop a file on each side. When both sides are empty, Before starts with the JSON from the editor. Both sides are formatted with keys sorted, so key order and whitespace never show up as differences. It shows the number of changed, added and removed values, highlights them in both editors, and the arrows jump between them. Ctrl+F searches the focused side.
 - **View:** syntax-highlighted, foldable JSON. *Result* shows the output: it's editable while no steps are applied, and read-only once steps are applied. *Original* is always editable.
 - **Export:** Copy (Ctrl+Shift+C) or Save as `.json` (Ctrl+S).
 - Dark and light themes.

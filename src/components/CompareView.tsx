@@ -37,11 +37,6 @@ export function CompareView() {
   const theme = useStore((s) => s.theme);
   const compare = useStore((s) => s.compare);
   const setCompareText = useStore((s) => s.setCompareText);
-  const hasSource = useStore((s) => s.sourceText.trim() !== "");
-  const original = useStore((s) => s.original);
-  const current = useStore((s) => s.current);
-  const steps = useStore((s) => s.steps);
-  const fileName = useStore((s) => s.fileName);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const mergeRef = useRef<MergeView | null>(null);
@@ -90,7 +85,7 @@ export function CompareView() {
     };
   }, [theme]);
 
-  // Push text that changed outside the editors (open file, drop, from editor…) into them.
+  // Push text that changed outside the editors (open file, drop, clear…) into them.
   useEffect(() => {
     const view = mergeRef.current;
     if (!view) return;
@@ -119,13 +114,6 @@ export function CompareView() {
   const left = useMemo(() => (settled.left.text.trim() ? parseJson(settled.left.text) : null), [settled.left.text]);
   const right = useMemo(() => (settled.right.text.trim() ? parseJson(settled.right.text) : null), [settled.right.text]);
   const changes = useMemo(() => (left?.ok && right?.ok ? diffJson(left.value, right.value) : null), [left, right]);
-
-  const fromEditor = (s: Side) => setCompareText(s, useStore.getState().sourceText, fileName ?? "Editor");
-  const originalVsResult = () => {
-    if (!original) return;
-    setCompareText("left", JSON.stringify(original), "Original");
-    setCompareText("right", JSON.stringify(current), `Result of ${steps.length} step${steps.length === 1 ? "" : "s"}`);
-  };
 
   const nav = (dir: 1 | -1) => {
     const view = mergeRef.current;
@@ -172,12 +160,6 @@ export function CompareView() {
             <ChevronDownIcon />
           </button>
         </span>
-        <span className="grow" />
-        {original && steps.length > 0 && (
-          <button className="small" onClick={originalVsResult} title="Compare the loaded list with the result of your steps">
-            Original vs result
-          </button>
-        )}
       </div>
 
       <div className="compare-heads">
@@ -196,11 +178,6 @@ export function CompareView() {
               <button className="small ghost" onClick={() => openCompareFile(s)}>
                 Open
               </button>
-              {hasSource && (
-                <button className="small ghost" onClick={() => fromEditor(s)} title="Use the JSON from the Edit tab">
-                  From editor
-                </button>
-              )}
               <button className="small ghost" disabled={!compare[s].text} onClick={() => setCompareText(s, "", null)}>
                 Clear
               </button>

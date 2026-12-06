@@ -32,28 +32,33 @@ export function Toolbar() {
           </button>
         )}
         <span className="app-name">JSON Playground</span>
-        <div className="segmented small mode-switch" role="tablist">
-          <button role="tab" aria-selected={editing} className={editing ? "on" : ""} onClick={() => setMode("edit")}>
-            Edit
-          </button>
-          <button
-            role="tab"
-            aria-selected={!editing}
-            className={editing ? "" : "on"}
-            onClick={() => setMode("compare")}
-            title="Compare two JSON documents"
-          >
-            Compare
-          </button>
-        </div>
         {editing && name && (
-          <span className="file-name" title={modified ? "Edited since it was opened" : undefined}>
-            {name}
-            {modified && <span className="edited"> · edited</span>}
-          </span>
+          <>
+            <span className="crumb-sep" aria-hidden>
+              /
+            </span>
+            <span className="file-name" title={modified ? `${name} (edited since it was opened)` : name}>
+              {name}
+            </span>
+            {modified && <span className="edited" title="Edited since it was opened" aria-label="Edited" />}
+          </>
         )}
       </div>
-      <div className="row">
+      <div className="segmented small mode-switch" role="tablist">
+        <button role="tab" aria-selected={editing} className={editing ? "on" : ""} onClick={() => setMode("edit")}>
+          Edit
+        </button>
+        <button
+          role="tab"
+          aria-selected={!editing}
+          className={editing ? "" : "on"}
+          onClick={() => setMode("compare")}
+          title="Compare two JSON documents"
+        >
+          Compare
+        </button>
+      </div>
+      <div className="row toolbar-actions">
         {editing && (
           <>
             <button onClick={openFile} title="Open a .json file (Ctrl+O)">
