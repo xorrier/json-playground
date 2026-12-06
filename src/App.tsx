@@ -4,7 +4,7 @@ import { CompareView } from "./components/CompareView";
 import { JsonViewer } from "./components/JsonViewer";
 import { Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
-import { copyResult, openFile, prettyIfValid, saveResult } from "./lib/actions";
+import { copyResult, openFile, saveResult } from "./lib/actions";
 import { onFileDrop } from "./lib/platform";
 import { selectHasOps, useStore } from "./state/store";
 
@@ -41,7 +41,7 @@ export default function App() {
         else if (e.type === "leave") setDragging(false);
         else {
           const { mode, loadText, setCompareText } = useStore.getState();
-          if (mode === "compare") setCompareText(dropTarget(), prettyIfValid(e.file.text), e.file.name);
+          if (mode === "compare") setCompareText(dropTarget(), e.file.text, e.file.name);
           else loadText(e.file.text, e.file.name);
         }
       }),

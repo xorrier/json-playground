@@ -1,17 +1,13 @@
 import { create } from "zustand";
-import { findArrays, parseJson, type ArrayCandidate } from "../core/parse";
-import { getPath, isPlainObject, type Json } from "../core/paths";
+import { canonicalJson } from "../core/diff";
+import { parseJson } from "../core/parse";
+import { isPlainObject, type Json } from "../core/paths";
 import { applySteps, type Step } from "../core/steps";
 
 export interface LoadError {
   message: string;
   line?: number;
   column?: number;
-}
-
-export interface PendingChoice {
-  value: Json;
-  candidates: ArrayCandidate[];
 }
 
 export type View = "result" | "original";
@@ -32,8 +28,6 @@ interface State {
   doc: Json | undefined;
   /** Last successfully parsed array. Kept while the text is temporarily invalid. Null for plain JSON documents. */
   original: Json[] | null;
-  /** When the source is an object: dot path of the chosen array, "" for "whole object as one item". */
-  arraySource: string | null;
   steps: Step[];
   current: Json[];
   view: View;
@@ -42,14 +36,13 @@ interface State {
   mode: Mode;
   compare: Record<Side, CompareSide>;
   error: LoadError | null;
-  pending: PendingChoice | null;
+  /** The find box over the editor. */
+  findOpen: boolean;
   toast: { id: number; text: string; kind: "info" | "error" } | null;
 
   editSource: (text: string) => void;
   loadText: (text: string, fileName: string | null) => void;
   formatSource: () => void;
-  /** Work on an array inside an object document; null goes back to the whole document. */
-  chooseArray: (path: string | null) => void;
   addStep: (step: Step) => void;
   removeStep: (index: number) => void;
   replaceStep: (index: number, step: Step) => void;
@@ -59,7 +52,11 @@ interface State {
   toggleTheme: () => void;
   toggleSidebar: () => void;
   setMode: (mode: Mode) => void;
+  /** Load text into a compare side. Valid JSON is formatted with sorted keys so only real changes show. */
   setCompareText: (side: Side, text: string, name?: string | null) => void;
+  /** Text typed in a compare editor, kept as is. */
+  typeCompareText: (side: Side, text: string) => void;
+  setFindOpen: (open: boolean) => void;
   notify: (text: string, kind?: "info" | "error") => void;
 }
 
@@ -70,14 +67,14 @@ let parseTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useStore = create<State>((set, get) => {
   const setData = (original: Json[]) =>
-    set({ original, current: applySteps(original, get().steps), error: null, pending: null });
+    set({ original, current: applySteps(original, get().steps), error: null });
 
   /** Parse sourceText and update original/current. Steps are kept. */
   const parseSource = () => {
     clearTimeout(parseTimer);
-    const { sourceText, arraySource } = get();
+    const { sourceText } = get();
     if (sourceText.trim() === "") {
-      set({ doc: undefined, original: null, current: [], error: null, pending: null });
+      set({ doc: undefined, original: null, current: [], error: null });
       return;
     }
     const parsed = parseJson(sourceText);
@@ -88,12 +85,8 @@ export const useStore = create<State>((set, get) => {
     const value = parsed.value;
     set({ doc: value });
     if (Array.isArray(value)) return setData(value);
-    if (arraySource !== null) {
-      const inner = getPath(value, arraySource);
-      if (Array.isArray(inner)) return setData(inner as Json[]);
-    }
     // A plain JSON document: edited as text, no list operations.
-    set({ original: null, current: [], error: null, pending: { value, candidates: findArrays(value) } });
+    set({ original: null, current: [], error: null });
   };
 
   const setSteps = (steps: Step[]) => {
@@ -107,7 +100,6 @@ export const useStore = create<State>((set, get) => {
     modified: false,
     doc: undefined,
     original: null,
-    arraySource: null,
     steps: [],
     current: [],
     view: "result",
@@ -116,7 +108,7 @@ export const useStore = create<State>((set, get) => {
     mode: "edit",
     compare: { left: { text: "", name: null }, right: { text: "", name: null } },
     error: null,
-    pending: null,
+    findOpen: false,
     toast: null,
 
     editSource: (text) => {
@@ -129,7 +121,7 @@ export const useStore = create<State>((set, get) => {
     loadText: (text, fileName) => {
       const parsed = parseJson(text);
       const pretty = parsed.ok ? JSON.stringify(parsed.value, null, 2) : text;
-      set({ sourceText: pretty, fileName, modified: false, arraySource: null, steps: [], view: "result" });
+      set({ sourceText: pretty, fileName, modified: false, steps: [], view: "result" });
       parseSource();
     },
 
@@ -140,11 +132,6 @@ export const useStore = create<State>((set, get) => {
         return;
       }
       set({ sourceText: JSON.stringify(parsed.value, null, 2), modified: true });
-      parseSource();
-    },
-
-    chooseArray: (path) => {
-      set({ arraySource: path });
       parseSource();
     },
 
@@ -189,13 +176,19 @@ export const useStore = create<State>((set, get) => {
       const { compare, sourceText } = get();
       // Start a comparison from the document being edited.
       if (mode === "compare" && !compare.left.text && !compare.right.text && sourceText.trim()) {
-        set({ compare: { ...compare, left: { text: sourceText, name: get().fileName } } });
+        set({ compare: { ...compare, left: { text: canonicalJson(sourceText), name: get().fileName } } });
       }
       set({ mode });
     },
 
     setCompareText: (side, text, name) =>
-      set((s) => ({ compare: { ...s.compare, [side]: { text, name: name === undefined ? s.compare[side].name : name } } })),
+      set((s) => ({
+        compare: { ...s.compare, [side]: { text: canonicalJson(text), name: name === undefined ? s.compare[side].name : name } },
+      })),
+
+    typeCompareText: (side, text) => set((s) => ({ compare: { ...s.compare, [side]: { ...s.compare[side], text } } })),
+
+    setFindOpen: (findOpen) => set({ findOpen }),
 
     notify: (text, kind = "info") => set({ toast: { id: Date.now(), text, kind } }),
   };

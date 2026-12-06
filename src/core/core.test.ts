@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { locateJsonPath } from "../lib/jsonLocate";
-import { diffJson, sortKeysDeep } from "./diff";
+import { canonicalJson, diffJson, sortKeysDeep } from "./diff";
 import { filterItems, type FilterGroup } from "./filter";
 import { discoverPaths, pickPaths, removePaths, type Json } from "./paths";
 import { findArrays, parseJson } from "./parse";
@@ -144,29 +143,28 @@ describe("parse", () => {
   });
 });
 
-const diffNoKeys = (a: Json, b: Json) => diffJson(a, b).map(({ keys: _keys, ...c }) => c);
-
 describe("diffJson", () => {
   it("reports added, removed and changed paths and ignores key order", () => {
     const a = { id: 1, name: "Asha", address: { city: "Pune" }, tags: ["a", "b"], "first name": "A" };
     const b = { name: "Asha V", id: 1, address: { city: "Pune", zip: "411001" }, tags: ["a"], "first name": "A" };
-    expect(diffNoKeys(a, b)).toEqual([
+    expect(diffJson(a, b)).toEqual([
       { path: "name", kind: "changed", before: "Asha", after: "Asha V" },
       { path: "address.zip", kind: "added", after: "411001" },
       { path: "tags[1]", kind: "removed", before: "b" },
     ]);
-    expect(diffNoKeys({ b: 1, a: [1, { x: 2 }] }, { a: [1, { x: 2 }], b: 1 })).toEqual([]);
+    expect(diffJson({ b: 1, a: [1, { x: 2 }] }, { a: [1, { x: 2 }], b: 1 })).toEqual([]);
   });
 
   it("handles root values, type changes and odd keys", () => {
-    expect(diffNoKeys([1], [1, 2])).toEqual([{ path: "[1]", kind: "added", after: 2 }]);
-    expect(diffNoKeys({ "a b": 1 }, { "a b": "1" })).toEqual([{ path: '["a b"]', kind: "changed", before: 1, after: "1" }]);
-    expect(diffNoKeys({ a: { x: 1 } }, { a: [1] })).toEqual([{ path: "a", kind: "changed", before: { x: 1 }, after: [1] }]);
-    expect(diffNoKeys(1, 2)).toEqual([{ path: "", kind: "changed", before: 1, after: 2 }]);
+    expect(diffJson([1], [1, 2])).toEqual([{ path: "[1]", kind: "added", after: 2 }]);
+    expect(diffJson({ "a b": 1 }, { "a b": "1" })).toEqual([{ path: '["a b"]', kind: "changed", before: 1, after: "1" }]);
+    expect(diffJson({ a: { x: 1 } }, { a: [1] })).toEqual([{ path: "a", kind: "changed", before: { x: 1 }, after: [1] }]);
+    expect(diffJson(1, 2)).toEqual([{ path: "", kind: "changed", before: 1, after: 2 }]);
   });
 
-  it("gives each change its keys", () => {
-    expect(diffJson({ a: [{ "x y": 1 }] }, { a: [{ "x y": 2 }] })[0].keys).toEqual(["a", 0, "x y"]);
+  it("canonicalJson sorts keys and pretty-prints valid JSON only", () => {
+    expect(canonicalJson('{"b":1,"a":{"d":1,"c":[2]}}')).toBe('{\n  "a": {\n    "c": [\n      2\n    ],\n    "d": 1\n  },\n  "b": 1\n}');
+    expect(canonicalJson('{"a":')).toBe('{"a":');
   });
 
   it("sortKeysDeep sorts nested object keys", () => {
@@ -174,17 +172,3 @@ describe("diffJson", () => {
   });
 });
 
-describe("locateJsonPath", () => {
-  const text = '{\n  "a": [1, { "b c": "x\\"y" }],\n  "d": {}\n}';
-  it("finds object members from the key and array items by index", () => {
-    const at = (keys: (string | number)[]) => {
-      const r = locateJsonPath(text, keys);
-      return r && text.slice(r.from, r.to);
-    };
-    expect(at(["a", 1, "b c"])).toBe('"b c": "x\\"y"');
-    expect(at(["a", 0])).toBe("1");
-    expect(at(["d"])).toBe('"d": {}');
-    expect(at(["a", 5])).toBeNull();
-    expect(at(["zz"])).toBeNull();
-  });
-});

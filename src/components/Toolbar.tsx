@@ -14,7 +14,7 @@ export function Toolbar() {
   const toggleSidebar = useStore((s) => s.toggleSidebar);
   const mode = useStore((s) => s.mode);
   const setMode = useStore((s) => s.setMode);
-  const name = fileName ?? (hasText ? "Untitled" : null);
+  const name = hasText ? (fileName ?? "Untitled") : null;
   const editing = mode === "edit";
 
   return (

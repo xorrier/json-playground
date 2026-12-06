@@ -16,17 +16,9 @@ export async function openCompareFile(side: Side) {
   const { setCompareText, notify } = useStore.getState();
   try {
     const file = await openJsonFile();
-    if (file) setCompareText(side, prettyIfValid(file.text), file.name);
+    if (file) setCompareText(side, file.text, file.name);
   } catch (e) {
     notify(String(e), "error");
-  }
-}
-
-export function prettyIfValid(text: string) {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
   }
 }
 

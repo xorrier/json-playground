@@ -3,8 +3,6 @@ import { isPlainObject, type Json } from "./paths";
 export interface JsonChange {
   /** Readable path such as `users[2].address.city`; "" is the root. */
   path: string;
-  /** The same path as keys and array indexes. */
-  keys: (string | number)[];
   kind: "added" | "removed" | "changed";
   before?: Json;
   after?: Json;
@@ -27,31 +25,31 @@ export function deepEqual(a: Json, b: Json): boolean {
 /** Structural differences between two JSON values. Object key order is ignored; arrays compare by index. */
 export function diffJson(before: Json, after: Json, limit = 5000): JsonChange[] {
   const out: JsonChange[] = [];
-  const walk = (a: Json, b: Json, path: string, keys: (string | number)[]) => {
+  const walk = (a: Json, b: Json, path: string) => {
     if (out.length >= limit) return;
     if (isPlainObject(a) && isPlainObject(b)) {
       for (const key of Object.keys(a)) {
         const p = keyPath(path, key);
-        if (!(key in b)) out.push({ path: p, keys: [...keys, key], kind: "removed", before: a[key] });
-        else walk(a[key], b[key], p, [...keys, key]);
+        if (!(key in b)) out.push({ path: p, kind: "removed", before: a[key] });
+        else walk(a[key], b[key], p);
       }
       for (const key of Object.keys(b)) {
-        if (!(key in a)) out.push({ path: keyPath(path, key), keys: [...keys, key], kind: "added", after: b[key] });
+        if (!(key in a)) out.push({ path: keyPath(path, key), kind: "added", after: b[key] });
       }
       return;
     }
     if (Array.isArray(a) && Array.isArray(b)) {
       for (let i = 0; i < Math.max(a.length, b.length); i++) {
         const p = `${path}[${i}]`;
-        if (i >= b.length) out.push({ path: p, keys: [...keys, i], kind: "removed", before: a[i] });
-        else if (i >= a.length) out.push({ path: p, keys: [...keys, i], kind: "added", after: b[i] });
-        else walk(a[i], b[i], p, [...keys, i]);
+        if (i >= b.length) out.push({ path: p, kind: "removed", before: a[i] });
+        else if (i >= a.length) out.push({ path: p, kind: "added", after: b[i] });
+        else walk(a[i], b[i], p);
       }
       return;
     }
-    if (!deepEqual(a, b)) out.push({ path, keys, kind: "changed", before: a, after: b });
+    if (!deepEqual(a, b)) out.push({ path, kind: "changed", before: a, after: b });
   };
-  walk(before, after, "", []);
+  walk(before, after, "");
   return out.slice(0, limit);
 }
 
@@ -64,4 +62,13 @@ export function sortKeysDeep(value: Json): Json {
     return out;
   }
   return value;
+}
+
+/** Pretty-printed with object keys in A–Z order, so two documents line up in a text diff. Invalid JSON is returned as is. */
+export function canonicalJson(text: string): string {
+  try {
+    return JSON.stringify(sortKeysDeep(JSON.parse(text) as Json), null, 2);
+  } catch {
+    return text;
+  }
 }

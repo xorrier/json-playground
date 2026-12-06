@@ -33,8 +33,39 @@ const layout = EditorView.theme({
 const parseLinter = jsonParseLinter();
 export const lintJson = linter((view): Diagnostic[] => (view.state.doc.length === 0 ? [] : parseLinter(view)), { delay: 300 });
 
-// search() holds the query set by the app's search bar; searchHighlight draws its matches.
-const editableExtensions = [json(), layout, search(), searchHighlight, lintJson];
+/**
+ * Pasting over the whole document (or into an empty one) formats valid JSON right away.
+ * `format` returns null when the text isn't valid JSON.
+ */
+export const formatOnPaste = (format: (text: string) => string | null) =>
+  EditorView.domEventHandlers({
+    paste(event, view) {
+      const text = event.clipboardData?.getData("text/plain");
+      const { from, to } = view.state.selection.main;
+      if (!text || from !== 0 || to !== view.state.doc.length) return false;
+      const formatted = format(text);
+      if (formatted === null) return false;
+      event.preventDefault();
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: formatted },
+        selection: { anchor: 0 },
+        scrollIntoView: true,
+        userEvent: "input.paste",
+      });
+      return true;
+    },
+  });
+
+const pretty = (text: string) => {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return null;
+  }
+};
+
+// search() holds the query set by the app's find box; searchHighlight draws its matches.
+const editableExtensions = [json(), layout, search(), searchHighlight, lintJson, formatOnPaste(pretty)];
 const readOnlyExtensions = [json(), layout, search(), searchHighlight];
 
 interface Props {
@@ -80,6 +111,7 @@ export function JsonEditor({ value, onChange, readOnly = false, placeholder, onV
         highlightActiveLine: !readOnly,
         highlightSelectionMatches: false,
         autocompletion: false,
+        searchKeymap: false,
       }}
     />
   );
