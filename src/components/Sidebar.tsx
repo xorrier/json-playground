@@ -36,14 +36,14 @@ export function Sidebar() {
       <div className="sidebar-body">
         {!original ? (
           <p className="muted small panel">Paste or open a JSON array to start filtering, picking keys and sorting.</p>
+        ) : tab === "fields" ? (
+          <FieldsPanel />
         ) : paths.length === 0 ? (
           <p className="muted small panel">No object keys found in the current items.</p>
         ) : tab === "filter" ? (
           <FilterPanel key={panelKey} paths={paths} />
-        ) : tab === "sort" ? (
-          <SortPanel key={panelKey} paths={paths} />
         ) : (
-          <FieldsPanel key={panelKey} paths={paths} />
+          <SortPanel key={panelKey} paths={paths} />
         )}
       </div>
       {original && <StepsList />}

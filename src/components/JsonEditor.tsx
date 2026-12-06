@@ -22,6 +22,7 @@ const settings = {
 };
 const darkTheme = vscodeDarkInit({ settings });
 const lightTheme = vscodeLightInit({ settings });
+export const editorTheme = (theme: "dark" | "light") => (theme === "dark" ? darkTheme : lightTheme);
 
 const layout = EditorView.theme({
   "&": { height: "100%", fontSize: "13px" },
@@ -30,7 +31,7 @@ const layout = EditorView.theme({
 });
 
 const parseLinter = jsonParseLinter();
-const lintJson = linter((view): Diagnostic[] => (view.state.doc.length === 0 ? [] : parseLinter(view)), { delay: 300 });
+export const lintJson = linter((view): Diagnostic[] => (view.state.doc.length === 0 ? [] : parseLinter(view)), { delay: 300 });
 
 // search() holds the query set by the app's search bar; searchHighlight draws its matches.
 const editableExtensions = [json(), layout, search(), searchHighlight, lintJson];
@@ -65,7 +66,7 @@ export function JsonEditor({ value, onChange, readOnly = false, placeholder, onV
       className="json-editor"
       value={initialValue}
       height="100%"
-      theme={theme === "dark" ? darkTheme : lightTheme}
+      theme={editorTheme(theme)}
       extensions={readOnly ? readOnlyExtensions : editableExtensions}
       readOnly={readOnly}
       onChange={onChange}

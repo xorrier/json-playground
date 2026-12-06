@@ -40,3 +40,11 @@ export const ChevronDownIcon = () => (
     <path d="M4 6l4 4 4-4" />
   </svg>
 );
+
+export const SidebarIcon = ({ open }: { open: boolean }) => (
+  <svg {...base}>
+    <rect x="2" y="3" width="12" height="10" rx="1.5" />
+    <path d="M6 3v10" />
+    {open && <path d="M3.5 6h1M3.5 8h1M3.5 10h1" />}
+  </svg>
+);

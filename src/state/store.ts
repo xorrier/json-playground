@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { findArrays, parseJson, type ArrayCandidate } from "../core/parse";
-import { getPath, type Json } from "../core/paths";
+import { getPath, isPlainObject, type Json } from "../core/paths";
 import { applySteps, type Step } from "../core/steps";
 
 export interface LoadError {
@@ -15,13 +15,22 @@ export interface PendingChoice {
 }
 
 export type View = "result" | "original";
+export type Mode = "edit" | "compare";
+export type Side = "left" | "right";
+
+export interface CompareSide {
+  text: string;
+  name: string | null;
+}
 
 interface State {
   /** Raw editor text. This is the source of truth for the data. */
   sourceText: string;
   fileName: string | null;
   modified: boolean;
-  /** Last successfully parsed array. Kept while the text is temporarily invalid. */
+  /** Last successfully parsed value of the whole document. */
+  doc: Json | undefined;
+  /** Last successfully parsed array. Kept while the text is temporarily invalid. Null for plain JSON documents. */
   original: Json[] | null;
   /** When the source is an object: dot path of the chosen array, "" for "whole object as one item". */
   arraySource: string | null;
@@ -29,6 +38,9 @@ interface State {
   current: Json[];
   view: View;
   theme: "dark" | "light";
+  sidebarOpen: boolean;
+  mode: Mode;
+  compare: Record<Side, CompareSide>;
   error: LoadError | null;
   pending: PendingChoice | null;
   toast: { id: number; text: string; kind: "info" | "error" } | null;
@@ -36,7 +48,8 @@ interface State {
   editSource: (text: string) => void;
   loadText: (text: string, fileName: string | null) => void;
   formatSource: () => void;
-  chooseArray: (path: string) => void;
+  /** Work on an array inside an object document; null goes back to the whole document. */
+  chooseArray: (path: string | null) => void;
   addStep: (step: Step) => void;
   removeStep: (index: number) => void;
   replaceStep: (index: number, step: Step) => void;
@@ -44,10 +57,14 @@ interface State {
   reset: () => void;
   setView: (view: View) => void;
   toggleTheme: () => void;
+  toggleSidebar: () => void;
+  setMode: (mode: Mode) => void;
+  setCompareText: (side: Side, text: string, name?: string | null) => void;
   notify: (text: string, kind?: "info" | "error") => void;
 }
 
-const savedTheme = (typeof localStorage !== "undefined" && localStorage.getItem("theme")) === "light" ? "light" : "dark";
+const stored = (key: string) => (typeof localStorage !== "undefined" ? localStorage.getItem(key) : null);
+const savedTheme = stored("theme") === "light" ? "light" : "dark";
 
 let parseTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -60,7 +77,7 @@ export const useStore = create<State>((set, get) => {
     clearTimeout(parseTimer);
     const { sourceText, arraySource } = get();
     if (sourceText.trim() === "") {
-      set({ original: null, current: [], error: null, pending: null });
+      set({ doc: undefined, original: null, current: [], error: null, pending: null });
       return;
     }
     const parsed = parseJson(sourceText);
@@ -69,13 +86,14 @@ export const useStore = create<State>((set, get) => {
       return;
     }
     const value = parsed.value;
+    set({ doc: value });
     if (Array.isArray(value)) return setData(value);
-    if (arraySource === "") return setData([value]);
     if (arraySource !== null) {
       const inner = getPath(value, arraySource);
       if (Array.isArray(inner)) return setData(inner as Json[]);
     }
-    set({ error: null, pending: { value, candidates: findArrays(value) } });
+    // A plain JSON document: edited as text, no list operations.
+    set({ original: null, current: [], error: null, pending: { value, candidates: findArrays(value) } });
   };
 
   const setSteps = (steps: Step[]) => {
@@ -87,12 +105,16 @@ export const useStore = create<State>((set, get) => {
     sourceText: "",
     fileName: null,
     modified: false,
+    doc: undefined,
     original: null,
     arraySource: null,
     steps: [],
     current: [],
     view: "result",
     theme: savedTheme,
+    sidebarOpen: stored("sidebar") !== "closed",
+    mode: "edit",
+    compare: { left: { text: "", name: null }, right: { text: "", name: null } },
     error: null,
     pending: null,
     toast: null,
@@ -157,6 +179,27 @@ export const useStore = create<State>((set, get) => {
       set({ theme });
     },
 
+    toggleSidebar: () => {
+      const sidebarOpen = !get().sidebarOpen;
+      localStorage.setItem("sidebar", sidebarOpen ? "open" : "closed");
+      set({ sidebarOpen });
+    },
+
+    setMode: (mode) => {
+      const { compare, sourceText } = get();
+      // Start a comparison from the document being edited.
+      if (mode === "compare" && !compare.left.text && !compare.right.text && sourceText.trim()) {
+        set({ compare: { ...compare, left: { text: sourceText, name: get().fileName } } });
+      }
+      set({ mode });
+    },
+
+    setCompareText: (side, text, name) =>
+      set((s) => ({ compare: { ...s.compare, [side]: { text, name: name === undefined ? s.compare[side].name : name } } })),
+
     notify: (text, kind = "info") => set({ toast: { id: Date.now(), text, kind } }),
   };
 });
+
+/** List operations (filter, fields, sort) apply only to arrays that contain objects. */
+export const selectHasOps = (s: { original: Json[] | null }) => !!s.original && s.original.some(isPlainObject);
